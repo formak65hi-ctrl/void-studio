@@ -11,7 +11,7 @@ async function load() {
   renderCats();
   renderProducts();
   renderCart();
-  renderAdminList()
+  renderAdminList();
 }
 
 function save() {
@@ -49,6 +49,24 @@ function renderCart() {
     .join("");
 }
 
+function renderAdminList() {
+  const box = $("#adminList");
+  if (!box) return;
+  if (!products.length) {
+    box.innerHTML = `<p style="color:#888;font-size:13px;margin:0;">Brak produktów.</p>`;
+    return;
+  }
+  box.innerHTML = products
+    .map(
+      (p) => `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;background:#222;padding:8px 10px;border-radius:6px;">
+        <span style="font-size:14px;"><b>${p.name}</b> — ${money(p.price)}</span>
+        <button type="button" data-del="${p.id}" style="background:#b91c1c;color:#fff;border:0;padding:6px 10px;border-radius:4px;cursor:pointer;font-size:12px;">USUŃ</button>
+      </div>`
+    )
+    .join("");
+}
+
 function showCart(v) {
   $("#cart").classList.toggle("open", v);
   $("#shade").classList.toggle("show", v);
@@ -75,6 +93,27 @@ document.addEventListener("click", (e) => {
   if (r) {
     cart = cart.filter((x) => x.key !== r.dataset.remove);
     save();
+  }
+  let del = e.target.closest("[data-del]");
+  if (del) {
+    const pw = $("#adminPassword").value;
+    if (!pw) {
+      $("#adminMsg").textContent = "Najpierw wpisz hasło administratora powyżej.";
+      return;
+    }
+    fetch("/api/products/" + encodeURIComponent(del.dataset.del), {
+      method: "DELETE",
+      headers: { "x-admin-password": pw },
+    })
+      .then(async (r) => {
+        const d = await r.json();
+        if (!r.ok) throw Error(d.error || "Błąd usuwania");
+        $("#adminMsg").textContent = "Produkt usunięty.";
+        await load();
+      })
+      .catch((err) => {
+        $("#adminMsg").textContent = err.message;
+      });
   }
 });
 
