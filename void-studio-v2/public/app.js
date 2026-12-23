@@ -1,186 +1,391 @@
-let products = [],
-  cart = JSON.parse(localStorage.getItem("void-cart-v2") || "[]"),
-  category = "Wszystko",
-  discount = 0;
+const $ = (selector) => document.querySelector(selector);
 
-const $ = (s) => document.querySelector(s),
-  money = (n) => (n / 100).toLocaleString("pl-PL", { style: "currency", currency: "PLN" });
+const state = {
+  products: [],
+  cart: loadCart(),
+  adminPassword: sessionStorage.getItem("void_admin_pw") || "",
+};
 
-async function load() {
-  products = await fetch("/api/products").then((r) => r.json());
-  renderCats();
+const FALLBACK_SVG =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="750" viewBox="0 0 600 750">
+      <rect width="600" height="750" fill="#d9d9d9"/>
+      <text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#555" font-family="sans-serif" font-size="24">VOID STUDIO</text>
+    </svg>`
+  );
+
+function loadCart() {
+  try {
+    const raw = localStorage.getItem("void_cart");
+    const parsed = JSON.parse(raw || "[]");
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveCart() {
+  localStorage.setItem("void_cart", JSON.stringify(state.cart));
+}
+
+function formatPrice(value) {
+  const num = Number(value) || 0;
+  return `${num.toFixed(2).replace(".", ",")} zł`;
+}
+
+function resolveImage(src) {
+  const val = String(src || "").trim();
+  if (!val) return FALLBACK_SVG;
+  if (val.startsWith("https://") || val.startsWith("http://") || val.startsWith("/")) {
+    return val;
+  }
+  return FALLBACK_SVG;
+}
+
+function setAdminMessage(text, isError = false) {
+  const el = $("#adminMsg");
+  if (!el) return;
+  el.textContent = text;
+  el.style.color = isError ? "#ff6b6b" : "#7ee787";
+}
+
+function updateImagePreview() {
+  const input = $("#pImage");
+  const preview = $("#pImagePreview");
+  if (!input || !preview) return;
+  const val = input.value.trim();
+  if (!val) {
+    preview.style.display = "none";
+    preview.removeAttribute("src");
+    return;
+  }
+  preview.style.display = "block";
+  preview.src = val;
+  preview.onerror = () => {
+    preview.style.display = "none";
+  };
+}
+
+async function fetchProducts() {
+  const res = await fetch("/api/products");
+  if (!res.ok) throw new Error("Nie udało się pobrać produktów.");
+  const data = await res.json();
+  state.products = Array.isArray(data) ? data : [];
   renderProducts();
-  renderCart();
-  renderAdminList();
-}
-
-function save() {
-  localStorage.setItem("void-cart-v2", JSON.stringify(cart));
-  renderCart();
-}
-
-function renderCats() {
-  let cats = ["Wszystko", ...new Set(products.map((p) => p.category))];
-  $("#categories").innerHTML = cats
-    .map((c) => `<button data-cat="${c}" class="${c === category ? "active" : ""}">${c.toUpperCase()}</button>`)
-    .join("");
+  renderAdminProducts();
 }
 
 function renderProducts() {
-  let list = category === "Wszystko" ? products : products.filter((p) => p.category === category);
-  $("#products").innerHTML = list
+  const grid = $("#productsGrid") || $("#products") || $(".products-grid");
+  if (!grid) return;
+
+  if (!state.products.length) {
+    grid.innerHTML = `<p style="opacity:0.7;">Brak produktów w sklepie.</p>`;
+    return;
+  }
+
+  grid.innerHTML = state.products
+    .map((p) => {
+      const sizes = Array.isArray(p.sizes) && p.sizes.length ? p.sizes : ["S", "M", "L", "XL"];
+      const sizeOptions = sizes
+        .map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`)
+        .join("");
+
+      return `
+        <article class="product-card" data-id="${escapeHtml(p.id)}">
+          <img
+            src="${escapeHtml(resolveImage(p.image))}"
+            alt="${escapeHtml(p.name)}"
+            onerror="this.onerror=null;this.src='${FALLBACK_SVG}';"
+          />
+          <div class="product-meta">
+            <div>
+              <h3>${escapeHtml(p.name)}</h3>
+              ${p.description ? `<p>${escapeHtml(p.description)}</p>` : ""}
+            </div>
+            <strong>${formatPrice(p.price)}</strong>
+          </div>
+          <div class="product-actions">
+            <select class="size-select">${sizeOptions}</select>
+            <button type="button" class="add-to-cart-btn" data-id="${escapeHtml(p.id)}">ADD +</button>
+          </div>
+        </article>
+      `;
+    })
+    .join("");
+}
+
+function renderAdminProducts() {
+  const list = $("#adminProductsList");
+  if (!list) return;
+
+  if (!state.products.length) {
+    list.innerHTML = `<p style="opacity:0.7;">Brak produktów.</p>`;
+    return;
+  }
+
+  list.innerHTML = state.products
     .map(
-      (p) => `<article class="product"><img src="${p.image}" alt="${p.name}"><div class="info"><div class="top"><h3>${p.name}</h3><b>${money(p.price)}</b></div><p>${p.description || ""}</p><div class="controls"><select id="size-${p.id}">${(p.sizes || ["ONE SIZE"]).map((s) => `<option>${s}</option>`).join("")}</select><button data-add="${p.id}">ADD +</button></div></div></article>`
+      (p) => `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid #333;">
+          <span>${escapeHtml(p.name)} — ${formatPrice(p.price)}</span>
+          <button type="button" class="delete-product-btn" data-id="${escapeHtml(p.id)}">Usuń</button>
+        </div>
+      `
     )
     .join("");
+}
+
+function addToCart(productId, size) {
+  const product = state.products.find((p) => String(p.id) === String(productId));
+  if (!product) return;
+
+  const existing = state.cart.find(
+    (item) => String(item.id) === String(product.id) && item.size === size
+  );
+
+  if (existing) {
+    existing.qty += 1;
+  } else {
+    state.cart.push({
+      id: product.id,
+      name: product.name,
+      price: Number(product.price) || 0,
+      size: size || "L",
+      qty: 1,
+    });
+  }
+
+  saveCart();
+  renderCart();
+}
+
+function changeCartQty(index, delta) {
+  const item = state.cart[index];
+  if (!item) return;
+  item.qty += delta;
+  if (item.qty <= 0) {
+    state.cart.splice(index, 1);
+  }
+  saveCart();
+  renderCart();
 }
 
 function renderCart() {
-  let sub = cart.reduce((s, x) => s + (products.find((p) => p.id === x.id)?.price || 0) * x.quantity, 0);
-  $("#count").textContent = cart.reduce((s, x) => s + x.quantity, 0);
-  $("#total").textContent = money(Math.round((sub * (100 - discount)) / 100));
-  $("#cartLines").innerHTML = cart
-    .map((x) => {
-      let p = products.find((y) => y.id === x.id);
-      return p
-        ? `<div class="cartLine"><div><b>${p.name}</b><small>Rozmiar ${x.size} · ${x.quantity} × ${money(p.price)}</small></div><button data-remove="${x.key}">Usuń</button></div>`
-        : "";
-    })
-    .join("");
-}
+  const itemsEl = $("#cartItems");
+  const totalEl = $("#cartTotal");
+  const countEl = $("#cartCount");
 
-function renderAdminList() {
-  const box = $("#adminList");
-  if (!box) return;
-  if (!products.length) {
-    box.innerHTML = `<p style="color:#888;font-size:13px;margin:0;">Brak produktów.</p>`;
+  const totalQty = state.cart.reduce((sum, i) => sum + (i.qty || 1), 0);
+  const totalPrice = state.cart.reduce((sum, i) => sum + (Number(i.price) || 0) * (i.qty || 1), 0);
+
+  if (countEl) countEl.textContent = String(totalQty);
+  if (totalEl) totalEl.textContent = formatPrice(totalPrice);
+  if (!itemsEl) return;
+
+  if (!state.cart.length) {
+    itemsEl.innerHTML = `<p style="opacity:0.7;">Koszyk jest pusty.</p>`;
     return;
   }
-  box.innerHTML = products
+
+  itemsEl.innerHTML = state.cart
     .map(
-      (p) => `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;background:#222;padding:8px 10px;border-radius:6px;">
-        <span style="font-size:14px;"><b>${p.name}</b> — ${money(p.price)}</span>
-        <button type="button" data-del="${p.id}" style="background:#b91c1c;color:#fff;border:0;padding:6px 10px;border-radius:4px;cursor:pointer;font-size:12px;">USUŃ</button>
-      </div>`
+      (item, idx) => `
+        <div class="cart-row" data-idx="${idx}">
+          <div>
+            <strong>${escapeHtml(item.name)}</strong>
+            <small> (${escapeHtml(item.size)})</small>
+            <div>${formatPrice(item.price)}</div>
+          </div>
+          <div class="cart-qty">
+            <button type="button" class="qty-minus" data-idx="${idx}">-</button>
+            <span>${item.qty}</span>
+            <button type="button" class="qty-plus" data-idx="${idx}">+</button>
+          </div>
+        </div>
+      `
     )
     .join("");
 }
 
-function showCart(v) {
-  $("#cart").classList.toggle("open", v);
-  $("#shade").classList.toggle("show", v);
+async function checkoutCart() {
+  if (!state.cart.length) {
+    alert("Koszyk jest pusty.");
+    return;
+  }
+
+  const btn = $("#checkoutBtn");
+  if (btn) btn.disabled = true;
+
+  try {
+    const res = await fetch("/api/create-checkout-session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        items: state.cart.map((item) => ({
+          id: item.id,
+          size: item.size,
+          qty: item.qty || 1,
+        })),
+      }),
+    });
+
+    const data = await res.json();
+    if (!res.ok || !data.url) {
+      alert(data.error || "Nie udało się uruchomić płatności.");
+      return;
+    }
+
+    window.location.href = data.url;
+  } catch {
+    alert("Błąd połączenia podczas uruchamiania płatności.");
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function handleAddProduct(e) {
+  e.preventDefault();
+
+  const pwInput = $("#adminPassword");
+  const password = (pwInput?.value || state.adminPassword || "").trim();
+  if (!password) {
+    setAdminMessage("Podaj hasło administratora.", true);
+    return;
+  }
+
+  const payload = {
+    name: $("#pName")?.value.trim() || "",
+    description: $("#pDesc")?.value.trim() || "",
+    price: Number($("#pPrice")?.value || 0),
+    category: $("#pCategory")?.value.trim() || "",
+    image: $("#pImage")?.value.trim() || "",
+    sizes: $("#pSizes")?.value.trim() || "S,M,L,XL",
+  };
+
+  try {
+    const res = await fetch("/api/products", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-admin-password": password,
+      },
+      body: JSON.stringify(payload),
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      setAdminMessage(data.error || "Nie udało się dodać produktu.", true);
+      return;
+    }
+
+    state.adminPassword = password;
+    sessionStorage.setItem("void_admin_pw", password);
+    setAdminMessage("Dodano produkt.");
+
+    $("#adminForm")?.reset();
+    if (pwInput) pwInput.value = password;
+    updateImagePreview();
+    await fetchProducts();
+  } catch {
+    setAdminMessage("Błąd sieci przy dodawaniu produktu.", true);
+  }
+}
+
+async function handleDeleteProduct(id) {
+  const pwInput = $("#adminPassword");
+  const password = (pwInput?.value || state.adminPassword || "").trim();
+  if (!password) {
+    setAdminMessage("Podaj hasło administratora, aby usunąć produkt.", true);
+    return;
+  }
+
+  try {
+    const res = await fetch(`/api/products/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      headers: { "x-admin-password": password },
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      setAdminMessage(data.error || "Nie udało się usunąć produktu.", true);
+      return;
+    }
+
+    state.adminPassword = password;
+    sessionStorage.setItem("void_admin_pw", password);
+    setAdminMessage("Usunięto produkt.");
+    await fetchProducts();
+  } catch {
+    setAdminMessage("Błąd sieci przy usuwaniu produktu.", true);
+  }
+}
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function handleCheckoutReturnBanner() {
+  const params = new URLSearchParams(window.location.search);
+  const status = params.get("checkout");
+  if (status === "success") {
+    state.cart = [];
+    saveCart();
+    renderCart();
+    alert("Płatność zakończona sukcesem. Dziękujemy za zamówienie w VOID STUDIO.");
+  } else if (status === "cancel") {
+    alert("Płatność została anulowana.");
+  }
 }
 
 document.addEventListener("click", (e) => {
-  let c = e.target.closest("[data-cat]");
-  if (c) {
-    category = c.dataset.cat;
-    renderCats();
-    renderProducts();
+  const addBtn = e.target.closest(".add-to-cart-btn");
+  if (addBtn) {
+    const card = addBtn.closest(".product-card");
+    const size = card?.querySelector(".size-select")?.value || "L";
+    addToCart(addBtn.dataset.id, size);
+    return;
   }
-  let a = e.target.closest("[data-add]");
-  if (a) {
-    let p = products.find((x) => x.id === a.dataset.add),
-      size = $("#size-" + p.id).value,
-      key = p.id + "-" + size,
-      x = cart.find((x) => x.key === key);
-    if (x) x.quantity++;
-    else cart.push({ id: p.id, size, quantity: 1, key });
-    save();
+
+  const minusBtn = e.target.closest(".qty-minus");
+  if (minusBtn) {
+    changeCartQty(Number(minusBtn.dataset.idx), -1);
+    return;
   }
-  let r = e.target.closest("[data-remove]");
-  if (r) {
-    cart = cart.filter((x) => x.key !== r.dataset.remove);
-    save();
+
+  const plusBtn = e.target.closest(".qty-plus");
+  if (plusBtn) {
+    changeCartQty(Number(plusBtn.dataset.idx), 1);
+    return;
   }
-  let del = e.target.closest("[data-del]");
-  if (del) {
-    const pw = $("#adminPassword").value;
-    if (!pw) {
-      $("#adminMsg").textContent = "Najpierw wpisz hasło administratora powyżej.";
-      return;
-    }
-    fetch("/api/products/" + encodeURIComponent(del.dataset.del), {
-      method: "DELETE",
-      headers: { "x-admin-password": pw },
-    })
-      .then(async (r) => {
-        const d = await r.json();
-        if (!r.ok) throw Error(d.error || "Błąd usuwania");
-        $("#adminMsg").textContent = "Produkt usunięty.";
-        await load();
-      })
-      .catch((err) => {
-        $("#adminMsg").textContent = err.message;
-      });
+
+  const delBtn = e.target.closest(".delete-product-btn");
+  if (delBtn) {
+    handleDeleteProduct(delBtn.dataset.id);
+    return;
+  }
+
+  if (e.target.closest("#checkoutBtn")) {
+    checkoutCart();
   }
 });
 
-$("#openCart").onclick = () => showCart(true);
-$("#closeCart").onclick = () => showCart(false);
-$("#shade").onclick = () => showCart(false);
+$("#adminForm")?.addEventListener("submit", handleAddProduct);
+$("#pImage")?.addEventListener("input", updateImagePreview);
 
-$("#applyCoupon").onclick = () => {
-  let code = $("#coupon").value.trim().toUpperCase();
-  discount = code === "VOID10" ? 10 : code === "FIRST15" ? 15 : 0;
-  $("#couponMsg").textContent = discount ? `Kod aktywny: -${discount}%` : "Nieprawidłowy kod";
-  renderCart();
-};
+const pwField = $("#adminPassword");
+if (pwField && state.adminPassword) {
+  pwField.value = state.adminPassword;
+}
 
-$("#checkout").onclick = async () => {
-  try {
-    let r = await fetch("/create-checkout-session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items: cart, coupon: $("#coupon").value }),
-      }),
-      d = await r.json();
-    if (!r.ok) throw Error(d.error);
-    location.href = d.url;
-  } catch (e) {
-    $("#checkoutMsg").textContent = e.message;
-  }
-};
-
-$("#adminOpen").onclick = () => {
-  $("#admin").style.display = "flex";
-};
-$("#adminClose").onclick = () => {
-  $("#admin").style.display = "none";
-};
-
-$("#productForm").onsubmit = async (e) => {
-  e.preventDefault();
-  let body = {
-    name: $("#pName").value,
-    description: $("#pDesc").value,
-    price: +$("#pPrice").value,
-    category: $("#pCategory").value,
-    image: $("#pImage").value,
-    sizes: $("#pSizes")
-      .value.split(",")
-      .map((x) => x.trim())
-      .filter(Boolean),
-  };
-  try {
-    let r = await fetch("/api/products", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-admin-password": $("#adminPassword").value,
-        },
-        body: JSON.stringify(body),
-      }),
-      d = await r.json();
-    if (!r.ok) throw Error(d.error);
-    $("#adminMsg").textContent = "Produkt dodany!";
-    e.target.reset();
-    $("#pSizes").value = "S, M, L, XL";
-    await load();
-  } catch (err) {
-    $("#adminMsg").textContent = err.message;
-  }
-};
-
-load();
+handleCheckoutReturnBanner();
+renderCart();
+fetchProducts().catch((err) => {
+  console.error(err);
+});
