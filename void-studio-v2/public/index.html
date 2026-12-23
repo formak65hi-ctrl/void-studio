@@ -1,8 +1,96 @@
-<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VOID STUDIO — Streetwear</title><link rel="stylesheet" href="/style.css"></head><body>
-<header class="nav"><a class="brand" href="#">VOID<span>STUDIO</span></a><nav><a href="#shop">SHOP</a><a href="#about">ABOUT</a></nav><button id="openCart">BAG <b id="count">0</b></button></header>
-<section class="hero"><small>DROP 001 / INDEPENDENT STREETWEAR</small><h1>BUILT<br>DIFFERENT<span>.</span></h1><p>Streetwear for the ones who move their own way.</p><a href="#shop">SHOP THE DROP ↘</a><div class="stamp">VOID<br>STUDIO<br>®</div></section>
-<main id="shop"><div class="shopHead"><div><small>THE FIRST RELEASE</small><h2>NEW ARRIVALS</h2></div><div id="categories"></div></div><div id="products" class="grid"></div></main>
-<section id="about" class="about"><small>NO RULES. NO NOISE.</small><h2>FIND YOUR<br>OWN WAY.</h2><p>VOID STUDIO — niezależny streetwear.</p></section>
-<footer><span>VOID STUDIO © 2026</span><span>MADE FOR THE UNKNOWN.</span></footer>
-<div id="shade"></div><aside id="cart"><div class="drawerTop"><h2>YOUR BAG</h2><button id="closeCart">✕</button></div><div id="cartLines"></div><div class="bottom"><div class="coupon"><input id="coupon" placeholder="KOD RABATOWY"><button id="applyCoupon">OK</button></div><p id="couponMsg"></p><div class="sum"><span>SUMA</span><b id="total">0,00 zł</b></div><button id="checkout">CHECKOUT ↗</button><small>Płatności wymagają konfiguracji.</small><p id="checkoutMsg"></p></div></aside>
-<script src="/app.js"></script></body></html>
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>VOID STUDIO — Streetwear</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="nav">
+    <a class="brand" href="#">VOID<span>STUDIO</span></a>
+    <nav>
+      <a href="#shop">SHOP</a>
+      <a href="#about">ABOUT</a>
+    </nav>
+    <button id="openCart">BAG <b id="count">0</b></button>
+  </header>
+
+  <section class="hero">
+    <small>DROP 001 / INDEPENDENT STREETWEAR</small>
+    <h1>BUILT<br>DIFFERENT<span>.</span></h1>
+    <p>Streetwear for the ones who move their own way.</p>
+    <a href="#shop">SHOP THE DROP ↘</a>
+    <div class="stamp">VOID<br>STUDIO<br>®</div>
+  </section>
+
+  <main id="shop">
+    <div class="shopHead">
+      <div>
+        <small>THE FIRST RELEASE</small>
+        <h2>NEW ARRIVALS</h2>
+      </div>
+      <div id="categories"></div>
+    </div>
+    <div id="products" class="grid"></div>
+  </main>
+
+  <section id="about" class="about">
+    <small>NO RULES. NO NOISE.</small>
+    <h2>FIND YOUR<br>OWN WAY.</h2>
+    <p>VOID STUDIO — niezależny streetwear.</p>
+  </section>
+
+  <footer>
+    <span>VOID STUDIO © 2026</span>
+    <span>MADE FOR THE UNKNOWN.</span>
+    <button id="adminOpen" type="button" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;letter-spacing:.08em;">ADMIN</button>
+  </footer>
+
+  <div id="shade"></div>
+
+  <aside id="cart">
+    <div class="drawerTop">
+      <h2>YOUR BAG</h2>
+      <button id="closeCart">✕</button>
+    </div>
+    <div id="cartLines"></div>
+    <div class="bottom">
+      <div class="coupon">
+        <input id="coupon" placeholder="KOD RABATOWY">
+        <button id="applyCoupon">OK</button>
+      </div>
+      <p id="couponMsg"></p>
+      <div class="sum">
+        <span>SUMA</span>
+        <b id="total">0,00 zł</b>
+      </div>
+      <button id="checkout">CHECKOUT ↗</button>
+      <small>Płatności wymagają konfiguracji.</small>
+      <p id="checkoutMsg"></p>
+    </div>
+  </aside>
+
+  <div id="admin" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:100;align-items:center;justify-content:center;padding:20px;">
+    <div style="background:#141414;color:#fff;border:1px solid #333;width:100%;max-width:460px;padding:24px;border-radius:10px;max-height:90vh;overflow:auto;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+        <h2 style="margin:0;">PANEL ADMINA</h2>
+        <button id="adminClose" type="button" style="background:none;border:0;color:#fff;font-size:20px;cursor:pointer;">✕</button>
+      </div>
+      <form id="productForm" style="display:flex;flex-direction:column;gap:10px;">
+        <input id="adminPassword" type="password" placeholder="Hasło administratora (ADMIN_PASSWORD)" required style="padding:10px;background:#222;color:#fff;border:1px solid #444;border-radius:6px;">
+        <input id="pName" placeholder="Nazwa produktu" required style="padding:10px;background:#222;color:#fff;border:1px solid #444;border-radius:6px;">
+        <input id="pDesc" placeholder="Krótki opis" style="padding:10px;background:#222;color:#fff;border:1px solid #444;border-radius:6px;">
+        <input id="pPrice" type="number" step="0.01" placeholder="Cena w zł (np. 199.99)" required style="padding:10px;background:#222;color:#fff;border:1px solid #444;border-radius:6px;">
+        <input id="pCategory" placeholder="Kategoria (np. Hoodies, Tees)" style="padding:10px;background:#222;color:#fff;border:1px solid #444;border-radius:6px;">
+        <input id="pImage" placeholder="Link do zdjęcia (https://...)" required style="padding:10px;background:#222;color:#fff;border:1px solid #444;border-radius:6px;">
+        <input id="pSizes" value="S, M, L, XL" placeholder="Rozmiary po przecinku" style="padding:10px;background:#222;color:#fff;border:1px solid #444;border-radius:6px;">
+        <button type="submit" style="padding:12px;background:#fff;color:#000;border:0;border-radius:6px;font-weight:700;cursor:pointer;">DODAJ PRODUKT</button>
+        <p id="adminMsg" style="margin:6px 0 0;font-size:14px;"></p>
+      </form>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
