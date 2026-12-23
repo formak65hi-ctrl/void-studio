@@ -22,7 +22,22 @@ app.use(express.json());
 app.get("/api/products", (q, s) => s.json(read()));
 app.get("/api/coupons", (q, s) => s.json(Object.keys(coupons)));
 
-app.post("/api/products", (req, res) => {
+app.post("/api/products",app.delete("/api/products/:id", (req, res) => {
+  try {
+    if (adminPassword && req.headers["x-admin-password"] !== adminPassword) {
+      return res.status(401).json({ error: "Nieprawidłowe hasło administratora." });
+    }
+    const list = read();
+    const next = list.filter((p) => p.id !== req.params.id);
+    if (next.length === list.length) {
+      return res.status(404).json({ error: "Nie znaleziono produktu." });
+    }
+    save(next);
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+}); (req, res) => {
   try {
     if (adminPassword && req.headers["x-admin-password"] !== adminPassword) {
       return res.status(401).json({ error: "Nieprawidłowe hasło administratora." });
