@@ -11,6 +11,7 @@ async function load() {
   renderCats();
   renderProducts();
   renderCart();
+  renderAdminList()
 }
 
 function save() {
